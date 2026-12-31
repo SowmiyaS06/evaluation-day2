@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="csrf-token" content="{{ csrf_token | e }}">
+
+    <title>Weavora | Smart Operations</title>
+
+    <link rel="stylesheet"
+          href="/assets/weavora_apparels/css/smartops.css?v=1798711876">
+
+    <script src="/assets/weavora_apparels/js/vue.global.prod.js"></script>
+
+    <style>
+        [v-cloak] {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+{% raw %}
+
+<div id="app" v-cloak>
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar" :class="{open: sidebarOpen}">
+
+        <div class="brand">
+
+            <div class="brand-logo">W</div>
+
+            <div>
+                <h2>WEAVORA</h2>
+                <p>Smart Operations</p>
+            </div>
+
+        </div>
+
+        <div class="nav-label">WORKSPACE</div>
+
+        <nav>
+
+            <button
+                v-for="item in navigation"
+                :key="item.id"
+                :class="{active: page === item.id}"
+                @click="navigate(item.id)"
+            >
+                <span class="nav-icon"
+                      v-html="item.icon"></span>
+
+                <span>{{ item.label }}</span>
+
+                <span class="nav-count"
+                      v-if="item.id === 'insights'
+                      && exceptions.length">
+                    {{ exceptions.length }}
+                </span>
+
+            </button>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="company-card">
+                <div class="company-icon">WR</div>
+
+                <div>
+                    <strong>Weavora Retail</strong>
+                    <small>Pvt Ltd</small>
+                </div>
+            </div>
+
+            <a href="/desk" class="desk-link">
+                Open ERPNext ↗
+            </a>
+
+        </div>
+
+    </aside>
+
+    <!-- Main application -->
+
+    
+
+    <!-- WEAVORA GLOBAL SEARCH -->
+
+    <dialog ref="globalDialog"
+            class="global-dialog"
+            aria-label="Global Search"
+            @cancel.prevent="closeGlobalSearch"
+            @click.self="closeGlobalSearch">
+
+        <div class="global-box">
+
+            <div class="global-input-row">
+
+                <svg viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2"
+                     stroke-linecap="round">
+
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="M16 16L21 21"/>
+
+                </svg>
+
+                <input
+                    ref="globalInput"
+                    v-model="globalQuery"
+                    @input="queueGlobalSearch"
+                    @keydown.down.prevent="moveGlobalSelection(1)"
+                    @keydown.up.prevent="moveGlobalSelection(-1)"
+                    @keydown.enter.prevent="openSelectedResult"
+                    @keydown.esc.stop.prevent="closeGlobalSearch"
+                    placeholder="Search garments, customers, invoices, tasks..."
+                    autocomplete="off"
+                    maxlength="80"
+                    aria-label="Search records"
+                >
+
+                <button class="global-escape"
+                        @click="closeGlobalSearch">
+                    ESC
+                </button>
+
+            </div>
+
+            <div class="global-results">
+
+                <div class="global-message"
+                     v-if="globalQuery.trim().length < 2">
+
+                    <div class="global-search-symbol">⌕</div>
+
+                    <h3>Search Weavora</h3>
+
+                    <p>
+                        Enter at least two characters to find
+                        records across your workspace.
+                    </p>
+
+                </div>
+
+                <div class="global-message"
+                     v-else-if="globalLoading">
+
+                    <div class="search-spinner"></div>
+
+                    <p>Searching ERPNext records...</p>
+
+                </div>
+
+                <div class="global-message"
+                     v-else-if="globalError">
+
+                    {{ globalError }}
+
+                </div>
+
+                <div class="global-message"
+                     v-else-if="!globalResults.length">
+
+                    <h3>No matching records</h3>
+
+                    <p>Try another serial number or keyword.</p>
+
+                </div>
+
+                <template v-else>
+
+                    <template
+                        v-for="(result, index) in globalResults"
+                        :key="result.category + result.name">
+
+                        <div class="global-category"
+                             v-if="index === 0 ||
+                             globalResults[index - 1].category
+                             !== result.category">
+
+                            {{ result.category }}
+
+                        </div>
+
+                        <button
+                            class="global-result"
+                            :id="'global-result-' + index"
+                            :class="{selected: index === globalIndex}"
+                            @mouseenter="globalIndex = index"
+                            @click="openGlobalResult(result)">
+
+                            <div class="global-result-icon"
+                                 :class="searchCategoryColor(result.category)">
+
+                                {{ searchCategoryIcon(result.category) }}
+
+                            </div>
+
+                            <div class="global-result-content">
+
+                                <strong>{{ result.title }}</strong>
+
+                                <small>{{ result.subtitle }}</small>
+
+                            </div>
+
+                            <span class="global-arrow">
+
+                                {{ result.category === "Garments"
+                                   ? "→" : "↗" }}
+
+                            </span>
+
+                        </button>
+
+                    </template>
+
+                </template>
+
+            </div>
+
+            <div class="global-footer">
+
+                <span>
+                    <kbd>↑</kbd>
+                    <kbd>↓</kbd>
+                    Navigate
+                </span>
+
+                <span>
+                    <kbd>Enter</kbd>
+                    Open
+                </span>
+
+                <span>
+                    <kbd>Esc</kbd>
+                    Close
+                </span>
+
+                <small>
+                    {{ globalResults.length }} results
+                </small>
+
+            </div>
+
+        </div>
+
+    </dialog>
+
+
+
+    <!-- WEAVORA SMART ALERT CENTRE -->
+
+    <dialog ref="alertDialog"
+            class="wv-alert-dialog"
+            aria-label="Smart Alerts"
+            @cancel.prevent="closeAlertCentre"
+            @click.self="closeAlertCentre">
+
+        <div class="wv-alert-panel">
+
+            <div class="wv-alert-header">
+
+                <div>
+
+                    <span class="wv-alert-eyebrow">
+                        OPERATIONS MONITOR
+                    </span>
+
+                    <h2>Smart Alerts</h2>
+
+                    <p>
+                        {{ unreadCount }} unread · {{ alerts.length }} active alerts
+                    </p>
+
+                </div>
+
+                <button class="close-btn"
+                        aria-label="Close notifications"
+                        @click="closeAlertCentre">
+                    ×
+                </button>
+
+            </div>
+
+            
+
+            <div class="wv-read-toolbar">
+
+                <button
+                    class="wv-unread-filter"
+                    :class="{active: alertFilter === 'Unread'}"
+                    @click="alertFilter = 'Unread'">
+
+                    Unread ({{ unreadCount }})
+
+                </button>
+
+                <button
+                    class="wv-mark-all"
+                    @click="markAllAlertsRead"
+                    :disabled="unreadCount === 0">
+
+                    ✓ Mark all as read
+
+                </button>
+
+            </div>
+
+            <div class="wv-alert-summary">
+    
+
+                <button
+                    v-for="filter in alertFilters"
+                    :key="filter.name"
+                    :class="[
+                        'wv-alert-filter',
+                        filter.color,
+                        { chosen: alertFilter === filter.name }
+                    ]"
+                    @click="alertFilter = filter.name">
+
+                    <strong>{{ filter.count }}</strong>
+
+                    <span>{{ filter.name }}</span>
+
+                </button>
+
+            </div>
+
+            <div class="wv-alert-info">
+
+                <span>Business-rule analysis</span>
+
+                <small>Updated {{ lastUpdated }}</small>
+
+            </div>
+
+            <div class="wv-alert-list">
+
+                <div v-if="!filteredAlerts.length"
+                     class="wv-alert-empty">
+
+                    <div>✓</div>
+
+                    <h3>No matching alerts</h3>
+
+                    <p>No recorded exceptions in this category.</p>
+
+                </div>
+
+                <article
+                    v-for="alert in filteredAlerts"
+                    :key="alert.type + alert.reference"
+                    :class="[
+                        'wv-alert-card',
+                        
+                        'wv-' + alert.severity.toLowerCase(),
+                        {
+                            'wv-is-read': isAlertRead(alert),
+                            'wv-is-unread': !isAlertRead(alert)
+                        }
+    
+                    ]">
+
+                    <div class="wv-alert-title">
+
+                        <strong>{{ alert.type }}</strong>
+
+                        <span class="badge"
+                              :class="badgeClass(alert.severity)">
+
+                            {{ alert.severity }}
+
+                        </span>
+
+                    </div>
+
+                    <div class="wv-alert-reference">
+
+                        {{ alert.reference }}
+
+                    </div>
+
+                    <p class="wv-alert-description">
+
+                        {{ alert.description }}
+
+                    </p>
+
+                    <div class="wv-alert-action">
+
+                        <span>Recommended action</span>
+
+                        <p>{{ alert.action }}</p>
+
+                    </div>
+
+                    
+
+                    <div class="wv-notification-state">
+
+                        <span v-if="!isAlertRead(alert)"
+                              class="wv-unread-label">
+
+                            <span class="wv-unread-dot"></span>
+
+                            Unread
+
+                        </span>
+
+                        <span v-else class="wv-read-label">
+                            ✓ Read
+                        </span>
+
+                        <button
+                            v-if="!isAlertRead(alert)"
+                            class="wv-read-button"
+                            @click="markAlertRead(alert)">
+
+                            Mark as read
+
+                        </button>
+
+                        <button
+                            v-else
+                            class="wv-read-button"
+                            @click="markAlertUnread(alert)">
+
+                            Mark as unread
+
+                        </button>
+
+                    </div>
+
+                    <div class="wv-alert-buttons">
+    
+
+                        <button class="text-btn"
+                                @click="openAlertRecord(alert)">
+
+                            {{ alert.doctype === 'Inventory'
+                               ? 'View Inventory →'
+                               : alert.doctype === 'Serial No'
+                               ? 'View Garment →'
+                               : 'Open Record ↗' }}
+
+                        </button>
+
+                        <button
+                            v-if="alert.serial_no
+                                && alert.doctype !== 'Serial No'
+                                && modules.includes('garments')"
+                            class="text-btn"
+                            @click="openAlertGarment(alert.serial_no)">
+
+                            View Garment →
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+            <div class="wv-alert-footer">
+
+                <span class="live-dot"></span>
+
+                <span>Automatic refresh every 30 seconds</span>
+
+                <button class="text-btn"
+                        @click="loadDashboard(true)"
+                        :disabled="refreshing">
+
+                    ↻ Refresh
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </dialog>
+
+<main class="main">
+
+        <header class="topbar">
+
+            <div class="topbar-left">
+
+                <button class="menu-toggle"
+                        @click="sidebarOpen = !sidebarOpen">
+                    ☰
+                </button>
+
+                <div>
+                    <h1>{{ currentTitle }}</h1>
+                    <p>Manufacturing · Rental · Retail</p>
+                </div>
+
+            </div>
+
+            
+    
+    <div class="topbar-right">
+
+        <button class="wv-bell"
+                @click="openAlertCentre"
+                :aria-label="'Unread alerts: ' + unreadCount"
+                title="Smart Alerts">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.8"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M18 8a6 6 0 0 0-12 0
+                         c0 7-3 7-3 9h18
+                         c0-2-3-2-3-9"/>
+
+                <path d="M10 21a2 2 0 0 0 4 0"/>
+
+            </svg>
+
+            <span class="wv-bell-count"
+                  v-if="unreadCount > 0">
+
+                {{ unreadCount > 99 ? '99+' : unreadCount }}
+
+            </span>
+
+        </button>
+    
+
+        <button class="global-search-trigger"
+                @click="openGlobalSearch"
+                aria-label="Search workspace">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round">
+
+                <circle cx="11" cy="11" r="7"/>
+                <path d="M16 16L21 21"/>
+
+            </svg>
+
+            <span>Search workspace...</span>
+
+            <kbd>Ctrl K</kbd>
+
+        </button>
+    
+
+                <button class="secondary-btn"
+                        @click="loadDashboard"
+                        :disabled="loading">
+                    ↻ Refresh
+                </button>
+
+                
+    <button class="logout-btn"
+            @click="logout"
+            title="Log out of Weavora">
+
+        <svg width="18" height="18"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+
+        </svg>
+
+        <span>Log out</span>
+
+    </button>
+
+    <div class="user-profile">
+    
+
+                    <div class="avatar">
+                        {{ user.charAt(0).toUpperCase() }}
+                    </div>
+
+                    <div>
+                        <strong>{{ fullName }}</strong>
+                        <small>{{ role }}</small>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </header>
+
+        <div class="content">
+
+            <div class="error-box" v-if="error">
+                {{ error }}
+            </div>
+
+            <div class="loading-box" v-if="loading">
+                Loading live ERPNext records...
+            </div>
+
+            <template v-else-if="loaded">
+
+                <!-- OVERVIEW -->
+
+                <section v-if="page === 'overview'">
+
+                    <div class="welcome">
+
+                        <div>
+                            <span class="eyebrow">
+                                {{ dashboardTitle }}
+                            </span>
+
+                            <h2>{{ greeting }}, {{ fullName }}</h2>
+
+                            <p>
+                                {{ dashboardSubtitle }}
+                            </p>
+                        </div>
+
+                        <div class="live-indicator">
+                            <span class="live-dot"></span>
+                            <div>
+                                <strong>ERPNext Connected</strong>
+                                <small class="sync-time">
+                                    Updated {{ lastUpdated }}
+                                </small>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="stats-grid">
+
+                        <article
+                            class="stat-card"
+                            v-for="card in cards"
+                            :key="card.label"
+                            @click="openCard(card)"
+                            @keydown.enter="openCard(card)"
+                            tabindex="0"
+                            role="button"
+                        >
+
+                            <div class="stat-top">
+
+                                <span>{{ card.label }}</span>
+
+                                <div class="stat-icon"
+                                     :class="card.color"
+                                     v-html="card.icon">
+                                </div>
+
+                            </div>
+
+                            <h2>{{ card.value }}</h2>
+
+                            <p>{{ card.description }}</p>
+
+                        </article>
+
+                    </div>
+
+                    <div class="dashboard-grid"
+                         v-if="(modules || []).includes('garments')">
+
+                        <div class="panel">
+
+                            <div class="panel-header">
+                                <div>
+                                    <h3>Garment distribution</h3>
+                                    <p>Current operational classification</p>
+                                </div>
+                            </div>
+
+                            <div class="distribution">
+
+                                <div class="donut"
+                                     :style="{background: donutStyle}">
+
+                                    <div class="donut-center">
+                                        <strong>{{ stats.total }}</strong>
+                                        <span>Garments</span>
+                                    </div>
+
+                                </div>
+
+                                <div class="legend">
+
+                                    <div v-for="entry in distribution"
+                                         :key="entry.label">
+
+                                        <span class="legend-dot"
+                                              :style="{background: entry.color}">
+                                        </span>
+
+                                        <span>{{ entry.label }}</span>
+
+                                        <strong>{{ entry.value }}</strong>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="panel">
+
+                            <div class="panel-header">
+
+                                <div>
+                                    <h3>Attention required</h3>
+                                    <p>Rule-based operational exceptions</p>
+                                </div>
+
+                                <button class="text-btn"
+                                        @click="navigate('insights')">
+                                    View all →
+                                </button>
+
+                            </div>
+
+                            <div v-if="!exceptions.length"
+                                 class="empty">
+
+                                No operational exceptions detected.
+
+                            </div>
+
+                            <div class="exception-item"
+                                 v-for="issue in exceptions.slice(0, 4)"
+                                 :key="issue.serial_no + issue.type">
+
+                                <div class="alert-icon">!</div>
+
+                                <div class="exception-content">
+
+                                    <strong>{{ issue.type }}</strong>
+
+                                    <p>{{ issue.serial_no }}</p>
+
+                                    <small>{{ issue.reason }}</small>
+
+                                </div>
+
+                                <span class="badge"
+                                      :class="badgeClass(issue.severity)">
+                                    {{ issue.severity }}
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                
+
+                <!-- ROLE BASED TASKS -->
+
+                <section v-if="(modules || []).includes('tasks')
+                    && (page === 'tasks' || page === 'overview')">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>
+                                    {{ role === 'QC Inspector'
+                                        ? 'Inspection Queue'
+                                        : role === 'Tailor'
+                                        ? 'My Work Queue'
+                                        : 'Alteration Task Monitor' }}
+                                </h3>
+
+                                <p>
+                                    Live ERPNext assignments and task status
+                                </p>
+                            </div>
+
+                            <select v-model="taskFilter">
+
+                                <option value="All">All Tasks</option>
+
+                                <option value="Assigned">
+                                    Open Assignments
+                                </option>
+
+                                <option value="Working">
+                                    Working
+                                </option>
+
+                                <option value="Pending Review">
+                                    Pending Review
+                                </option>
+
+                                <option value="Completed">
+                                    Completed
+                                </option>
+
+                                <option value="Cancelled">
+                                    Cancelled
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>Task ID</th>
+                                        <th>Subject</th>
+                                        <th>Priority</th>
+                                        <th>Status</th>
+                                        <th>Assignment</th>
+                                        <th>Updated</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    <tr v-for="task in filteredTasks"
+                                        :key="task.name">
+
+                                        <td>
+                                            <strong>{{ task.name }}</strong>
+                                        </td>
+
+                                        <td>{{ task.subject }}</td>
+
+                                        <td>
+                                            <span class="badge"
+                                                :class="badgeClass(task.priority)">
+                                                {{ task.priority }}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <span class="badge"
+                                                :class="badgeClass(task.status)">
+                                                {{ task.status }}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <span class="badge"
+                                                :class="task.assignment_status === 'Open'
+                                                ? 'blue' : 'grey'">
+
+                                                {{ task.assignment_status }}
+
+                                            </span>
+                                        </td>
+
+                                        <td>{{ formatDate(task.modified) }}</td>
+
+                                        <td>
+                                            <a class="task-link"
+                                                :href="deskLink('task', task.name)"
+                                                target="_blank"
+                                                rel="noopener">
+                                                Open Task ↗
+                                            </a>
+                                        </td>
+
+                                    </tr>
+
+                                    <tr v-if="!filteredTasks.length">
+                                        <td colspan="7" class="empty">
+                                            No matching tasks.
+                                        </td>
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- RECENT ACTIVITY -->
+
+                <section v-if="page === 'overview'
+                                && recentActivity.length">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>Recent Activity</h3>
+                                <p>Latest updates to accessible records</p>
+                            </div>
+
+                            <span class="badge green">
+                                Live records
+                            </span>
+
+                        </div>
+
+                        <div class="activity-list">
+
+                            <a class="activity-row"
+                                v-for="entry in recentActivity"
+                                :key="entry.reference"
+                                :href="entry.link"
+                                target="_blank"
+                                rel="noopener">
+
+                                <div class="activity-dot"></div>
+
+                                <div class="activity-info">
+
+                                    <strong>{{ entry.title }}</strong>
+
+                                    <small>{{ entry.reference }}</small>
+
+                                </div>
+
+                                <span class="badge"
+                                    :class="badgeClass(entry.status)">
+                                    {{ entry.status }}
+                                </span>
+
+                                <small class="activity-date">
+                                    {{ formatDate(entry.time) }}
+                                </small>
+
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+<!-- GARMENTS -->
+
+                <section v-if="(modules || []).includes('garments')
+                            && (page === 'overview'
+                            || page === 'garments')">
+
+                    <div class="panel table-panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>Garment inventory</h3>
+                                <p>
+                                    {{ filteredGarments.length }}
+                                    matching records
+                                </p>
+                            </div>
+
+                            <button class="text-btn"
+                                    v-if="page === 'overview'"
+                                    @click="navigate('garments')">
+                                View all garments →
+                            </button>
+
+                        </div>
+
+                        <div class="toolbar">
+
+                            <input
+                                class="search"
+                                v-model="search"
+                                placeholder="Search serial number or item..."
+                            >
+
+                            <select v-model="statusFilter">
+
+                                <option value="">All statuses</option>
+
+                                <option
+                                    v-for="status in statusOptions"
+                                    :key="status"
+                                    :value="status"
+                                >
+                                    {{ status }}
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>Serial Number</th>
+                                        <th>Item</th>
+                                        <th>Warehouse</th>
+                                        <th>Condition</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    <tr v-for="g in visibleGarments"
+                                        :key="g.serial_no">
+
+                                        <td>
+                                            <strong>
+                                                {{ g.serial_no }}
+                                            </strong>
+                                        </td>
+
+                                        <td>{{ g.item_code }}</td>
+
+                                        <td>{{ g.warehouse }}</td>
+
+                                        <td>{{ g.condition }}</td>
+
+                                        <td>
+                                            <span class="badge"
+                                                  :class="badgeClass(g.status)">
+                                                {{ g.status }}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <button class="text-btn"
+                                                    @click="viewGarment(g)">
+                                                View →
+                                            </button>
+                                        </td>
+
+                                    </tr>
+
+                                    <tr v-if="!visibleGarments.length">
+                                        <td colspan="6" class="empty">
+                                            No matching garments found.
+                                        </td>
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- RENTAL RECOVERY -->
+
+                <section v-if="page === 'rental'">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+                            <div>
+                                <h3>Rental cost recovery</h3>
+                                <p>
+                                    Analyse garment-level income,
+                                    expenses and investment recovery.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+
+                            <div class="field">
+
+                                <label>Select garment</label>
+
+                                <select v-model="selectedSerial">
+
+                                    <option value="">
+                                        Choose a serial number
+                                    </option>
+
+                                    <option v-for="g in garments"
+                                            :key="g.serial_no"
+                                            :value="g.serial_no">
+
+                                        {{ g.serial_no }}
+
+                                    </option>
+
+                                </select>
+
+                            </div>
+
+                            <button class="primary-btn"
+                                    @click="loadRecovery"
+                                    :disabled="recoveryLoading">
+
+                                {{ recoveryLoading
+                                   ? 'Calculating...'
+                                   : 'Calculate Recovery' }}
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    <template v-if="recovery">
+
+                        <div class="stats-grid">
+
+                            <article class="stat-card"
+                                     v-for="metric in recoveryCards"
+                                     :key="metric.label">
+
+                                <div class="stat-top">
+                                    {{ metric.label }}
+                                </div>
+
+                                <h2>{{ metric.value }}</h2>
+
+                            </article>
+
+                        </div>
+
+                        <div class="panel">
+
+                            <div class="panel-header">
+
+                                <h3>Investment recovery</h3>
+
+                                <span class="badge"
+                                      :class="badgeClass(recovery.status)">
+                                    {{ recovery.status }}
+                                </span>
+
+                            </div>
+
+                            <h2 class="recovery-percent">
+                                {{ percent(recovery.recovery) }}
+                            </h2>
+
+                            <div class="progress-track">
+
+                                <div class="progress-fill"
+                                     :style="{width: recoveryWidth}">
+                                </div>
+
+                            </div>
+
+                            <p>
+                                Remaining recovery:
+                                {{ money(recovery.remaining) }}
+                            </p>
+
+                        </div>
+
+                    </template>
+
+                </section>
+
+                <!-- ALTERATION ASSISTANT -->
+
+                <section v-if="page === 'alterations'">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>AI Alteration Assistant</h3>
+                                <p>
+                                    Convert customer requests into
+                                    structured tailoring instructions.
+                                </p>
+                            </div>
+
+                            <span class="badge"
+                                  :class="aiConfigured ? 'green' : 'amber'">
+                                {{ aiConfigured
+                                   ? 'Gemini configured'
+                                   : 'AI unavailable' }}
+                            </span>
+
+                        </div>
+
+                        <div class="field">
+
+                            <label>Customer request</label>
+
+                            <textarea
+                                rows="5"
+                                v-model="customerRequest"
+                                maxlength="2000"
+                                @input="resetInstructions"
+                                placeholder="Describe the customer's alteration requirements..."
+                            ></textarea>
+
+                        </div>
+
+                        <button class="primary-btn"
+                                @click="generateInstructions"
+                                :disabled="generating || !customerRequest.trim()">
+
+                            {{ generating
+                               ? 'Generating...'
+                               : 'Generate AI Instructions' }}
+
+                        </button>
+
+                        <div v-if="instructions"
+                             class="ai-result">
+
+                            <div class="field">
+
+                                <label>Generated instructions</label>
+
+                                <textarea
+                                    rows="10"
+                                    v-model="instructions"
+                                    @input="confirmed = false"
+                                ></textarea>
+
+                            </div>
+
+                            <label class="check-label">
+
+                                <input type="checkbox"
+                                       v-model="confirmed">
+
+                                I have reviewed the measurements
+                                and instructions.
+
+                            </label>
+
+                            <button class="secondary-btn"
+                                    :disabled="!confirmed"
+                                    @click="copyInstructions">
+
+                                Copy Reviewed Instructions
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <h3>Existing alteration instructions</h3>
+
+                            <button class="text-btn"
+                                    @click="loadAlterations">
+                                Refresh
+                            </button>
+
+                        </div>
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>Reference</th>
+                                        <th>Customer</th>
+                                        <th>Garment</th>
+                                        <th>QC Status</th>
+                                        <th>Task</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    <tr v-for="a in alterations"
+                                        :key="a.name">
+
+                                        <td>
+                                            <a :href="deskLink(
+                                                'alteration-instruction',
+                                                a.name
+                                            )">
+                                                {{ a.name }}
+                                            </a>
+                                        </td>
+
+                                        <td>{{ a.customer }}</td>
+
+                                        <td>
+                                            {{ a.serial_no || a.garment }}
+                                        </td>
+
+                                        <td>
+                                            <span class="badge"
+                                                  :class="badgeClass(
+                                                      a.reversibility_status
+                                                  )">
+                                                {{ a.reversibility_status
+                                                   || 'Pending' }}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <a v-if="a.alteration_task"
+                                               :href="deskLink(
+                                                   'task',
+                                                   a.alteration_task
+                                               )">
+                                                {{ a.alteration_task }}
+                                            </a>
+
+                                            <span v-else>—</span>
+                                        </td>
+
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- INSIGHTS -->
+
+                <section v-if="page === 'insights'">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>Operational intelligence</h3>
+                                <p>
+                                    Exceptions identified from live
+                                    ERPNext records.
+                                </p>
+                            </div>
+
+                            <span class="badge blue">
+                                Rule-based analysis
+                            </span>
+
+                        </div>
+
+                        <div v-for="issue in exceptions"
+                             :key="issue.serial_no + issue.type"
+                             class="insight-card">
+
+                            <div class="panel-header">
+
+                                <strong>{{ issue.type }}</strong>
+
+                                <span class="badge"
+                                      :class="badgeClass(issue.severity)">
+                                    {{ issue.severity }}
+                                </span>
+
+                            </div>
+
+                            <p>{{ issue.serial_no }}</p>
+
+                            <p>{{ issue.reason }}</p>
+
+                            <div class="recommendation">
+                                <strong>Recommended action</strong>
+                                <p>{{ issue.action }}</p>
+                            </div>
+
+                        </div>
+
+                        <div v-if="!exceptions.length"
+                             class="empty">
+                            No exceptions detected.
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- REPORTS -->
+
+                <section v-if="page === 'reports'">
+
+                    <div class="panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <h3>Rental Garment Expiration Monitor</h3>
+                                <p>
+                                    Financial recovery and physical
+                                    condition review.
+                                </p>
+                            </div>
+
+                            <button class="primary-btn"
+                                    @click="loadReport"
+                                    :disabled="reportLoading">
+
+                                {{ reportLoading
+                                   ? 'Loading...'
+                                   : 'Run Report' }}
+
+                            </button>
+
+                        </div>
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>Serial No</th>
+                                        <th>Income</th>
+                                        <th>Maintenance</th>
+                                        <th>Contribution</th>
+                                        <th>Condition</th>
+                                        <th>Review</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    <tr v-for="row in reportRows"
+                                        :key="row.serial_no">
+
+                                        <td>{{ row.serial_no }}</td>
+                                        <td>{{ money(row.income) }}</td>
+                                        <td>{{ money(row.expense) }}</td>
+                                        <td>{{ money(row.net) }}</td>
+                                        <td>{{ row.condition }}</td>
+
+                                        <td>
+                                            <span class="badge"
+                                                  :class="badgeClass(
+                                                      row.review
+                                                  )">
+                                                {{ row.review }}
+                                            </span>
+                                        </td>
+
+                                    </tr>
+
+                                    <tr v-if="!reportRows.length">
+                                        <td colspan="6" class="empty">
+                                            Run the report to display records.
+                                        </td>
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </template>
+
+        </div>
+
+    </main>
+
+    <!-- GARMENT DETAILS DRAWER -->
+
+    <div class="overlay"
+         v-if="selectedGarment"
+         @click.self="selectedGarment = null">
+
+        <aside class="drawer">
+
+            <div class="panel-header">
+
+                <h3>Garment details</h3>
+
+                <button class="close-btn"
+                        @click="selectedGarment = null">
+                    ×
+                </button>
+
+            </div>
+
+            <h2>{{ selectedGarment.serial_no }}</h2>
+
+            <span class="badge"
+                  :class="badgeClass(selectedGarment.status)">
+                {{ selectedGarment.status }}
+            </span>
+
+            <div class="detail-list">
+
+                <div>
+                    <span>Item code</span>
+                    <strong>{{ selectedGarment.item_code }}</strong>
+                </div>
+
+                <div>
+                    <span>Warehouse</span>
+                    <strong>{{ selectedGarment.warehouse }}</strong>
+                </div>
+
+                <div>
+                    <span>Physical condition</span>
+                    <strong>{{ selectedGarment.condition }}</strong>
+                </div>
+
+                <div>
+                    <span>Rental lifecycle</span>
+                    <strong>{{ selectedGarment.lifecycle }}</strong>
+                </div>
+
+                <div>
+                    <span>Retirement decision</span>
+                    <strong>
+                        {{ selectedGarment.decision || 'Not recorded' }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Review reason</span>
+                    <strong>
+                        {{ selectedGarment.review_reason || 'Not recorded' }}
+                    </strong>
+                </div>
+
+            </div>
+
+            <button class="primary-btn"
+                    v-if="(modules || []).includes('rental')"
+               @click="openRecovery(selectedGarment.serial_no)">
+
+                View Cost Recovery
+
+            </button>
+
+        
+
+            <!-- GARMENT LIFECYCLE TIMELINE -->
+
+            <section class="lifecycle-section">
+
+                <div class="lifecycle-heading">
+
+                    <div>
+                        <h3>Garment Lifecycle</h3>
+
+                        <p>Recorded ERPNext activity</p>
+                    </div>
+
+                    <span class="timeline-count">
+                        {{ timelineEvents.length }} Events
+                    </span>
+
+                </div>
+
+                <div v-if="timelineLoading"
+                     class="timeline-loading">
+
+                    <div class="search-spinner"></div>
+
+                    Loading lifecycle history...
+
+                </div>
+
+                <div v-else-if="timelineError"
+                     class="error-box">
+
+                    {{ timelineError }}
+
+                    <button
+                        class="text-btn"
+                        @click="loadGarmentTimeline(
+                            selectedGarment.serial_no
+                        )">
+
+                        Retry
+
+                    </button>
+
+                </div>
+
+                <div v-else-if="!timelineEvents.length"
+                     class="empty">
+
+                    No accessible lifecycle records found.
+
+                </div>
+
+                <div v-else class="lifecycle-list">
+
+                    <article
+                        class="lifecycle-event"
+                        v-for="(event, index) in timelineEvents"
+                        :key="event.reference + '-' + index">
+
+                        <div class="timeline-track">
+
+                            <div class="timeline-marker"
+                                 :class="'event-' + event.category">
+
+                                {{ timelineIcon(event.category) }}
+
+                            </div>
+
+                            <div class="timeline-line"
+                                 v-if="index < timelineEvents.length - 1">
+                            </div>
+
+                        </div>
+
+                        <div class="timeline-body">
+
+                            <div class="timeline-date">
+
+                                {{ timelineDate(event) }}
+
+                            </div>
+
+                            <h4>{{ event.title }}</h4>
+
+                            <p>{{ event.description }}</p>
+
+                            <div class="timeline-document"
+                                 v-if="event.reference">
+
+                                <span>{{ event.doctype }}</span>
+
+                                <a v-if="timelineLink(event)"
+                                   :href="timelineLink(event)"
+                                   target="_blank"
+                                   rel="noopener">
+
+                                    {{ event.reference }} ↗
+
+                                </a>
+
+                                <strong v-else>
+                                    {{ event.reference }}
+                                </strong>
+
+                            </div>
+
+                        </div>
+
+                    </article>
+
+                </div>
+
+                <div class="timeline-footnote">
+
+                    History is based on accessible ERPNext records.
+                    Invoice status reflects the current payment status.
+
+                </div>
+
+            </section>
+
+</aside>
+
+    </div>
+
+</div>
+
+{% endraw %}
+
+<script src="/assets/weavora_apparels/js/smartops.js?v=1798711876"></script>
+
+</body>
+</html>

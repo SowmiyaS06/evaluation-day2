@@ -1,0 +1,123 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-31 11:26:06.951543",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "customer",
+  "garment",
+  "customer_request",
+  "ai_generated_instructions_section",
+  "generated_instructions",
+  "review_confirmed",
+  "quality_inspection_section",
+  "serial_no",
+  "reversibility_status",
+  "qc_remarks",
+  "alteration_task"
+ ],
+ "fields": [
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "reqd": 1
+  },
+  {
+   "fieldname": "garment",
+   "fieldtype": "Link",
+   "label": "Garment",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "customer_request",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Customer Request",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ai_generated_instructions_section",
+   "fieldtype": "Section Break",
+   "label": "AI Generated Instructions"
+  },
+  {
+   "fieldname": "generated_instructions",
+   "fieldtype": "Text",
+   "in_list_view": 1,
+   "label": "Generated Instructions",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "review_confirmed",
+   "fieldtype": "Check",
+   "label": "Reviewed and Confirmed"
+  },
+  {
+   "fieldname": "quality_inspection_section",
+   "fieldtype": "Section Break",
+   "label": "Quality Inspection"
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "label": "Serial No",
+   "options": "Serial No"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "reversibility_status",
+   "fieldtype": "Select",
+   "label": "Reversibility Status",
+   "options": "Pending\nApproved\nRejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qc_remarks",
+   "fieldtype": "Small Text",
+   "label": "QC Remarks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "alteration_task",
+   "fieldtype": "Link",
+   "label": "Alteration Task",
+   "options": "Task",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-31 12:19:33.451884",
+ "modified_by": "Administrator",
+ "module": "Weavora Apparels",
+ "name": "Alteration Instruction",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
