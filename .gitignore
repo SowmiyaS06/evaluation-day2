@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments and secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+site_config.json
+
+# Dependencies
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs and generated files
+*.log
+*.bak
+*.swp
